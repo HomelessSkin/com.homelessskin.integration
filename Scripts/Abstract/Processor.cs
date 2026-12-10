@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 
 using Core;
+
 
 
 #if UNITY_EDITOR
@@ -235,5 +237,33 @@ namespace Integration
     {
         public string type;
         public uint id;
+    }
+
+    public class ChatMessageData
+    {
+        public string Source;
+        public string Agent;
+        public string UserID;
+
+        public string Message;
+        public string MessageID;
+
+        public List<int> Badges;
+    }
+    public class BanViewer
+    {
+        public string Source;
+        public string UserID;
+    }
+    public class RewardData
+    {
+        public string Source;
+        public string Agent;
+        public string UserID;
+
+        public string RewardID;
+        public string ID;
+
+        public string UserInput;
     }
 }

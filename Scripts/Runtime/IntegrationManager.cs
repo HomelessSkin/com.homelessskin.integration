@@ -66,9 +66,10 @@ namespace Integration
                     message = message
                 });
             }
-            public async void SendMessage(OuterInput input)
+            public async void SendMessage(StructedInput input)
             {
-                if (string.IsNullOrEmpty(input.Message))
+                var line = input.Unpack<string>();
+                if (string.IsNullOrEmpty(line))
                     return;
 
                 var platform = TwitchAdapter.GetPlatform();
@@ -76,20 +77,21 @@ namespace Integration
                 {
                     broadcaster_id = platform.ChannelID,
                     sender_id = platform.ChannelID,
-                    message = $"{input.Message}"
+                    message = $"{line}"
                 });
             }
-            public async void FindCategory(OuterInput input)
+            public async void FindCategory(StructedInput input)
             {
-                if (string.IsNullOrEmpty(input.Message))
+                var line = input.Unpack<string>();
+                if (string.IsNullOrEmpty(line))
                     return;
 
-                var result = await TwitchAdapter.Get<TwitchCategoriesResponse>($"{TwitchCategoriesURL}?query={input.Message}");
+                var result = await TwitchAdapter.Get<TwitchCategoriesResponse>($"{TwitchCategoriesURL}?query={line}");
                 if (result == null ||
                      result.data == null ||
                      result.data.Length == 0)
                 {
-                    Log.Warning(this, $"Can not find Category {input.Message}!");
+                    Log.Warning(this, $"Can not find Category {line}!");
 
                     return;
                 }
@@ -102,7 +104,7 @@ namespace Integration
                     var button = Instantiate(Category, Content);
 
                     button.SetLabel(result.data[d].name);
-                    button.AddInput(new OuterInput(SetCategoryTitle, $"{result.data[d].id}"));
+                    button.AddInput(SetCategoryTitle, $"{result.data[d].id}");
 
                     Buttons[d] = button;
                 }
@@ -124,15 +126,14 @@ namespace Integration
                         break;
                 }
             }
-            public async void SetCategory(OuterInput input)
+            public async void SetCategory(StructedInput input)
             {
-                if (string.IsNullOrEmpty(input.Message))
-                    Log.Warning(this, $"No Category ID!");
-                else
-                {
-                    var platform = TwitchAdapter.GetPlatform();
-                    await TwitchAdapter.Patch($"{TwitchChannelsURL}?broadcaster_id={platform.ChannelID}", new CategorySet { game_id = input.Message });
-                }
+                var line = input.Unpack<string>();
+                if (string.IsNullOrEmpty(line))
+                    return;
+
+                var platform = TwitchAdapter.GetPlatform();
+                await TwitchAdapter.Patch($"{TwitchChannelsURL}?broadcaster_id={platform.ChannelID}", new CategorySet { game_id = line });
 
                 for (int b = 0; b < Buttons.Length; b++)
                     Destroy(Buttons[b].gameObject);
@@ -141,71 +142,38 @@ namespace Integration
 
                 Categories.gameObject.SetActive(false);
             }
-            public async void DeleteMessage(OuterInput input)
+            public async void DeleteMessage(StructedInput input)
             {
-                switch (input.Source)
-                {
-                    case "vk":
-                    {
-                        MainMessenger.OnDeleteMessage(input);
-                        OBSMessenger.OnDeleteMessage(input);
-                    }
-                    break;
-                    case "twitch":
-                    {
-                        var platform = TwitchAdapter.GetPlatform();
-                        await TwitchAdapter.Delete($"{TwitchModerationURL}?broadcaster_id={platform.ChannelID}&moderator_id={platform.ChannelID}&message_id={input.ID}");
-                    }
-                    break;
-                }
+                var id = input.Unpack<string>();
+                var platform = TwitchAdapter.GetPlatform();
+                await TwitchAdapter.Delete($"{TwitchModerationURL}?broadcaster_id={platform.ChannelID}&moderator_id={platform.ChannelID}&message_id={id}");
             }
-            public async Task<string> TimeOut(string source, string id)
+            public async void Ban(string id)
             {
-                switch (source)
-                {
-                    case "vk":
-                    return null;
-
-                    case "twitch":
-                    var platform = TwitchAdapter.GetPlatform();
-                    return await TwitchAdapter.Post($"{TwitchBanURL}?broadcaster_id={platform.ChannelID}&moderator_id={platform.ChannelID}",
-                           new TwitchTimeout
+                var platform = TwitchAdapter.GetPlatform();
+                await TwitchAdapter.Post($"{TwitchBanURL}?broadcaster_id={platform.ChannelID}&moderator_id={platform.ChannelID}",
+                    new TwitchBan
+                    {
+                        data = new TwitchBanData
+                        {
+                            user_id = id
+                        }
+                    });
+            }
+            public async Task<string> TimeOut(string id)
+            {
+                var platform = TwitchAdapter.GetPlatform();
+                return await TwitchAdapter.Post($"{TwitchBanURL}?broadcaster_id={platform.ChannelID}&moderator_id={platform.ChannelID}",
+                       new TwitchTimeout
+                       {
+                           data = new TwitchTimeoutData
                            {
-                               data = new TwitchTimeoutData
-                               {
-                                   user_id = id,
-                                   duration = 600
-                               }
-                           });
-                }
-
-                return null;
+                               user_id = id,
+                               duration = 600
+                           }
+                       });
             }
-            public async void Ban(OuterInput input)
-            {
-                switch (input.Source)
-                {
-                    case "vk":
-                    {
-
-                    }
-                    break;
-                    case "twitch":
-                    {
-                        var platform = TwitchAdapter.GetPlatform();
-                        await TwitchAdapter.Post($"{TwitchBanURL}?broadcaster_id={platform.ChannelID}&moderator_id={platform.ChannelID}",
-                            new TwitchBan
-                            {
-                                data = new TwitchBanData
-                                {
-                                    user_id = input.UserID
-                                }
-                            });
-                    }
-                    break;
-                }
-            }
-            public async void Clip(OuterInput input)
+            public async void Clip()
             {
                 if (ClipT > 0f)
                 {
@@ -262,33 +230,31 @@ namespace Integration
         public void SetAgitMessage(string value) => _Chat.AgitMessage = value;
 
         #region OUTER INPUT
-        public void OnMessage(OuterInput input)
+        public void OnMessage(StructedInput input)
         {
-            switch (Commander.Process(ref input))
+            var data = input.Unpack<ChatMessageData>();
+
+            switch (Commander.Process(ref data.Message))
             {
                 case Command.Response.StopInteractionNow:
                 DeleteMessage(input);
 
-                Log.Warning(this, $"Message of {input.Agent} was not posted!");
+                Log.Warning(this, $"Message of {data.Agent} was not posted!");
                 return;
-
-                case Command.Response.SoundAlert:
-                input.Point = 1;
-                break;
             }
 
-            _Chat.MainMessenger?.OnMessage(input);
-            _Chat.OBSMessenger?.OnMessage(input);
+            _Chat.MainMessenger?.OnMessage(data);
+            _Chat.OBSMessenger?.OnMessage(data);
 
             _Chat.ResetLastMessage();
         }
-        public void SendPlatformMessage(OuterInput input) => _Chat.SendMessage(input);
-        public void FindCategory(OuterInput input) => _Chat.FindCategory(input);
-        public void SetCategory(OuterInput input) => _Chat.SetCategory(input);
-        public void DeleteMessage(OuterInput input) => _Chat.DeleteMessage(input);
-        public async void TimeOut(OuterInput input) => await _Chat.TimeOut(input.Source, input.UserID);
-        public void Ban(OuterInput input) => _Chat.Ban(input);
-        public void Clip(OuterInput input) => _Chat.Clip(input);
+        public void SendPlatformMessage(StructedInput input) => _Chat.SendMessage(input);
+        public void FindCategory(StructedInput input) => _Chat.FindCategory(input);
+        public void SetCategory(StructedInput input) => _Chat.SetCategory(input);
+        public void DeleteMessage(StructedInput input) => _Chat.DeleteMessage(input);
+        public void Ban(StructedInput input) => _Chat.Ban(input.Unpack<string>());
+        public async void TimeOut(StructedInput input) => await _Chat.TimeOut(input.Unpack<string>());
+        public void Clip(StructedInput input) => _Chat.Clip();
         #endregion
         #endregion
 

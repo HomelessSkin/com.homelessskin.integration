@@ -1,8 +1,4 @@
-using System.Collections.Generic;
-
 using Core;
-
-using Input;
 
 using TMPro;
 
@@ -16,34 +12,25 @@ namespace Integration
         [SerializeField] TMP_Text Badges;
         [SerializeField] TMP_Text Content;
 
-        protected OuterInput Input;
+        protected ChatMessageData Data;
 
-        protected List<int> Icons = new List<int>();
-
-        public virtual void Init(OuterInput input)
+        public virtual void Init(ChatMessageData data)
         {
-            Input = input;
+            Data = data;
 
-            Icons.Clear();
-
-            if (input.Icons != null)
-                Icons.AddRange(input.Icons);
-            if (input.Badges != null)
+            if (data.Badges != null)
             {
-                Icons.AddRange(input.Badges);
-
                 var badges = "";
-                for (int b = 0; b < input.Badges.Count; b++)
-                    badges += $"<sprite name=\"{StreamingSprites.Asset}_{input.Badges[b]}\">";
+                for (int b = 0; b < data.Badges.Count; b++)
+                    badges += $"<sprite name=\"{StreamingSprites.Asset}_{data.Badges[b]}\">";
 
                 Badges.text = badges;
             }
 
-            Nick.text = $"{input.Agent}";
-            Content.text = $"{input.Message}";
+            Nick.text = $"{data.Agent}";
+            Content.text = $"{data.Message}";
         }
 
-        public OuterInput GetInput() => Input;
-        public List<int> GetSmiles() => Icons;
+        public ChatMessageData GetData() => Data;
     }
 }

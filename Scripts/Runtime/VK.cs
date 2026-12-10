@@ -6,8 +6,6 @@ using Core;
 
 using Input;
 
-using Unity.Entities;
-
 using UnityEngine;
 
 namespace Integration
@@ -62,32 +60,23 @@ namespace Integration
             {
                 case "channel_chat_message_send":
                 var m = data.data.chat_message;
-                if (m.author.nick == "ChatBot")
-                    return;
-
-                Sys.Add_M(new OuterInput
+                StructedInput.Send("Message", new ChatMessageData
                 {
                     Source = "vk",
-
-                    Title = "Message",
-                    ID = m.id.ToString(),
+                    MessageID = m.id.ToString(),
 
                     Agent = $"<color=#{Colors[m.author.nick_color]}>{m.author.nick}</color>",
-
                     Message = ExtractChatMessage(data.data.chat_message),
+
                     Badges = ExtractBadges(m.author),
-                },
-                World.DefaultGameObjectInjectionWorld.EntityManager);
+                });
                 break;
                 case "channel_chat_message_delete":
-                Sys.Add_M(new OuterInput
+                StructedInput.Send("Delete Message", new ChatMessageData
                 {
                     Source = "vk",
-
-                    Title = "Delete Message",
-                    ID = data.data.chat_message.id.ToString()
-                },
-                World.DefaultGameObjectInjectionWorld.EntityManager);
+                    MessageID = data.data.chat_message.id.ToString()
+                });
                 break;
             }
         }

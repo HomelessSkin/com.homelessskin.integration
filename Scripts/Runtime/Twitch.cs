@@ -7,8 +7,6 @@ using Core;
 
 using Input;
 
-using Unity.Entities;
-
 using UnityEngine;
 
 namespace Integration
@@ -50,36 +48,27 @@ namespace Integration
             switch (mtw.metadata.subscription_type)
             {
                 case "channel.ban":
-                Sys.Add_M(new OuterInput
-                {
-                    Title = "Ban",
-                    Source = "twitch",
-                    Agent = mtw.payload.@event.user_name,
-                },
-                World.DefaultGameObjectInjectionWorld.EntityManager);
+                StructedInput.Send("Ban", new BanViewer { Source = "twitch", UserID = mtw.payload.@event.user_id });
                 break;
                 case "channel.chat.message":
-                Sys.Add_M(new OuterInput
+                StructedInput.Send("Message", new ChatMessageData
                 {
-                    Title = "Message",
                     Source = "twitch",
-                    ID = mtw.payload.@event.message_id,
+                    MessageID = mtw.payload.@event.message_id,
+
+                    UserID = mtw.payload.@event.chatter_user_id,
                     Agent = ExtractAgent(mtw.payload.@event.chatter_user_name, mtw.payload.@event.color),
                     Message = ExtractChatMessage(mtw.payload.@event.message.fragments),
 
-                    UserID = mtw.payload.@event.chatter_user_id,
                     Badges = ExtractBadges(mtw.payload.@event.badges),
-                },
-                World.DefaultGameObjectInjectionWorld.EntityManager);
+                });
                 break;
                 case "channel.chat.message_delete":
-                Sys.Add_M(new OuterInput
+                StructedInput.Send("Delete Message", new ChatMessageData
                 {
-                    Title = "Delete Message",
                     Source = "twitch",
-                    ID = mtw.payload.@event.message_id,
-                },
-                World.DefaultGameObjectInjectionWorld.EntityManager);
+                    MessageID = mtw.payload.@event.message_id,
+                });
                 break;
             }
         }

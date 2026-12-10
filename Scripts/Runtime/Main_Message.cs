@@ -1,5 +1,3 @@
-using Input;
-
 using UI;
 
 using UnityEngine;
@@ -13,24 +11,13 @@ namespace Integration
         [SerializeField] MenuButton TimeoutButton;
         [SerializeField] MenuButton BanButton;
 
-        public override void Init(OuterInput input)
+        public override void Init(ChatMessageData data)
         {
-            base.Init(input);
+            base.Init(data);
 
-            var del = input.Clone();
-            del.Title = "Delete Message Button";
-            DeleteButton.RemoveAllInputs();
-            DeleteButton.AddInput(del);
-
-            var to = input.Clone();
-            to.Title = "Timeout Button";
-            TimeoutButton.RemoveAllInputs();
-            TimeoutButton.AddInput(to);
-
-            var ban = input.Clone();
-            ban.Title = "Ban Button";
-            BanButton.RemoveAllInputs();
-            BanButton.AddInput(ban);
+            DeleteButton.AddInput("Delete Message Button", data.MessageID);
+            TimeoutButton.AddInput("Timeout Button", data.UserID);
+            BanButton.AddInput("Ban Button", data.UserID);
         }
     }
 }

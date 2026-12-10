@@ -26,47 +26,49 @@ namespace Integration
         }
 
         protected virtual bool FromPool(out RectTransform t) => Scroll.TryGetFromPool(out t);
-        public void OnMessage(OuterInput input)
+        public void OnMessage(ChatMessageData data)
         {
             if (FromPool(out var m))
             {
-                m.GetComponent<ChatMessage>().Init(input);
+                m.GetComponent<ChatMessage>().Init(data);
 
                 Scroll.ToView(m);
             }
         }
 
         #region OUTER INPUT
-        public void OnDeleteMessage(OuterInput input)
+        public void OnDeleteMessage(StructedInput input)
         {
+            var data = input.Unpack<ChatMessageData>();
+
             var view = Scroll.GetView();
             for (int v = 0; v < view.Count; v++)
             {
                 var transform = view[v];
                 var message = transform.GetComponent<ChatMessage>();
-                var m_Input = message.GetInput();
-                if (m_Input.Source == input.Source &&
-                      m_Input.ID == input.ID)
+                var m_Data = message.GetData();
+                if (m_Data.Source == data.Source &&
+                      m_Data.MessageID == data.MessageID)
                 {
-                    //StreamingSprites.RemoveRange(message.GetSmiles());
-
                     Scroll.ToPool(v);
 
                     break;
                 }
             }
         }
-        public void OnBan(OuterInput input)
+        public void OnBan(StructedInput input)
         {
+            var ban = input.Unpack<BanViewer>();
+
             var toRemove = new List<int>();
             var view = Scroll.GetView();
             for (int m = 0; m < view.Count; m++)
             {
                 var transform = view[m];
                 var message = transform.GetComponent<ChatMessage>();
-                var m_Input = message.GetInput();
-                if (m_Input.Source == input.Source &&
-                      m_Input.Agent == input.Agent)
+                var m_Input = message.GetData();
+                if (m_Input.Source == ban.Source &&
+                      m_Input.UserID == ban.UserID)
                 {
                     //StreamingSprites.RemoveRange(message.GetSmiles());
 
